@@ -700,3 +700,12 @@ document.getElementById('dutySave').addEventListener('click', () => {
   saveEntries(); dutyDialog.close(); render(); renderDutyStatus();
 });
 render();
+
+/* ---- hafif caydırıcı: sağ tık ve geliştirici kısayollarını kapatır (gerçek güvenlik değildir) ---- */
+if (location.hash !== '#dev') { // adrese #dev eklersen kapalı kalır, hata ayıklamak için
+  document.addEventListener('contextmenu', e => { if (!e.target.closest('input,textarea')) e.preventDefault(); });
+  document.addEventListener('keydown', e => {
+    const k = e.key.toLowerCase();
+    if (e.key === 'F12' || (e.ctrlKey && e.shiftKey && ['i', 'j', 'c'].includes(k)) || (e.ctrlKey && k === 'u') || (e.metaKey && e.altKey && ['i', 'j', 'u'].includes(k))) e.preventDefault();
+  });
+}
