@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#4338ca">
+  <title>Nöbet Ajandam</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">N</span><div><strong>Nöbet Ajandam</strong><small>Kişisel çalışma takvimin</small></div></div>
+    <span class="local-label">Bu cihazda kayıtlı</span>
+  </header>
+
+  <main class="container">
+    <section class="welcome">
+      <div><p class="eyebrow">KİŞİSEL TAKVİM</p><h1>Nöbetlerini tek yerde takip et.</h1><p class="muted">Aylık çalışma planını görüntüle, kayıtlarını düzenle.</p></div>
+      <button class="primary" id="addEntryBtn">＋ Kayıt ekle</button>
+    </section>
+
+    <section class="status-grid">
+      <article class="status-card" id="dutyStatusCard">
+        <p class="eyebrow">NÖBET DURUMUN</p>
+        <h2 id="dutyStatusTitle">Şu an nöbette değilsin</h2>
+        <p id="dutyStatusText" class="muted">Kayıtlı nöbetlerin kontrol ediliyor.</p>
+      </article>
+      <article class="status-card countdown-card">
+        <p class="eyebrow" id="countdownLabel">BİR SONRAKİ NÖBET</p>
+        <h2 id="countdownValue">Henüz nöbet yok</h2>
+        <p id="countdownText" class="muted">Nöbet eklediğinde geri sayım başlayacak.</p>
+      </article>
+    </section>
+
+    <section class="upload-card">
+      <div><p class="eyebrow">AKILLI LİSTE OKUMA</p><h2>Nöbet çizelgeni içeri aktar</h2><p class="muted">Fotoğraf veya Excel seç. Sistem adını bulup çizelgedeki günleri çıkarsın; kaydetmeden önce sonuçları kontrol edebilirsin.</p></div>
+      <label class="upload-button" for="rosterFile">＋ Fotoğraf / Excel seç</label>
+      <input id="rosterFile" type="file" accept="image/*,.xlsx,.xls,.csv" hidden>
+      <div class="import-settings">
+        <label for="employeeName">Listede yazan adın</label><input id="employeeName" type="text" value="ÖMER BORAN" placeholder="Örn. ÖMER BORAN">
+        <label for="rosterMonth">Ay</label><input id="rosterMonth" type="month" value="2026-12">
+        <button class="primary" id="readRosterBtn" type="button" disabled>Listeyi oku</button>
+      </div>
+      <div id="uploadPreview" class="upload-preview" aria-live="polite">Henüz dosya seçilmedi.</div>
+      <div id="ocrResults" class="ocr-results" hidden></div>
+    </section>
+
+    <section class="calendar-card">
+      <div class="calendar-head">
+        <div><p class="eyebrow">AJANDAM</p><h2 id="monthTitle">-</h2></div>
+        <div class="month-controls"><button class="icon-btn" id="prevMonth" aria-label="Önceki ay">‹</button><button class="today-btn" id="todayBtn">Bugün</button><button class="icon-btn" id="nextMonth" aria-label="Sonraki ay">›</button></div>
+      </div>
+      <div class="weekdays"><span>Pzt</span><span>Sal</span><span>Çar</span><span>Per</span><span>Cum</span><span class="weekend-label">Cmt</span><span class="weekend-label">Paz</span></div>
+      <div class="calendar-grid" id="calendarGrid" aria-live="polite"></div>
+      <div class="legend">
+        <span><i class="dot night-dot"></i>Nöbet (16/24 saat)</span><span><i class="dot day-dot"></i>Gündüz (8 saat)</span><span><i class="dot report-dot"></i>Rapor</span><span><i class="dot leave-dot"></i>İzin</span><span><i class="dot request-dot"></i>Nöbet tercihi</span><span><i class="dot weekend-dot"></i>Hafta sonu</span><button type="button" class="export-btn" id="exportBtn">📷 Bu ayın çalışma günlerini indir</button>
+      </div>
+    </section>
+
+    <section class="details-card">
+      <div class="section-heading"><div><p class="eyebrow">GÜNÜN KAYITLARI</p><h2 id="selectedDateTitle">Bir gün seç</h2></div><span class="count-pill" id="entryCount">0 kayıt</span></div>
+      <div id="dayEntries" class="day-entries"><p class="empty-state">Takvimden bir gün seçerek kayıtlarını görüntüleyebilirsin.</p></div>
+    </section>
+
+    <p class="privacy-note">🔒 Kayıtlar yalnızca bu tarayıcıda saklanır. Fotoğraf okutulurken görsel, yapay zekâ analizi için geçici olarak sunucuya gönderilir.</p>
+    <p class="reset-wrap"><button type="button" class="reset-btn" id="resetBtn">🗑 Tüm verileri sıfırla</button></p>
+  </main>
+
+  <dialog id="entryDialog">
+    <form id="entryForm" method="dialog">
+      <div class="dialog-head"><div><p class="eyebrow">YENİ KAYIT</p><h2 id="dialogTitle">Ajandaya kayıt ekle</h2></div><button type="button" class="icon-btn" id="closeDialog" aria-label="Kapat">×</button></div>
+      <label for="entryDate">Tarih</label><input id="entryDate" type="date" required>
+      <label for="entryType">Kayıt türü</label>
+      <select id="entryType" required>
+        <option value="work8">8 saat çalışma</option><option value="work16">16 saat çalışma</option><option value="work24">24 saat çalışma</option><option value="report">Rapor</option><option value="maternity">Doğum izni</option><option value="annual">Yıllık izin</option><option value="request">Nöbet istemiyor (.)</option><option value="other">Diğer / belirsiz</option>
+      </select>
+      <label for="entryStartTime">Nöbet başlangıç saati</label><input id="entryStartTime" type="time" value="08:00" required>
+      <p class="field-help">Varsayılan 08.00. 8 saatlik nöbet 16.00'da, 24 saatlik nöbet ertesi gün 08.00'de biter. Gerektiğinde değiştirebilirsin.</p>
+      <label for="partner">Nöbet arkadaşı <span class="optional">(isteğe bağlı)</span></label><input id="partner" type="text" placeholder="Örn. Ali">
+      <label for="note">Not <span class="optional">(isteğe bağlı)</span></label><textarea id="note" rows="3" placeholder="Ek bilgi..."></textarea>
+      <div class="form-actions"><button type="button" class="secondary" id="cancelDialog">Vazgeç</button><button type="submit" class="primary">Kaydet</button></div>
+    </form>
+  </dialog>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
