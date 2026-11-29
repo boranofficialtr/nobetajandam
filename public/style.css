@@ -33,3 +33,9 @@ label{display:block;font-size:12px;font-weight:700;color:#4b5280;margin:13px 0 7
 .day-cell.duty-night.today .day-number,.day-cell.duty-day.today .day-number{background:#fff;color:#4338ca}
 .export-btn{margin-left:auto;border:0;border-radius:12px;background:linear-gradient(135deg,#14b8a6,#0ea5e9);color:#fff;font:inherit;font-size:12px;font-weight:800;padding:11px 16px;cursor:pointer;box-shadow:0 8px 18px #14b8a63d}
 @media(max-width:650px){.export-btn{flex-basis:100%;margin:6px 0 0;padding:14px}.day-cell.duty-night.selected,.day-cell.duty-day.selected{padding:4px 3px}}
+
+.duty-list{display:block;margin-top:5px}.duty-list span{display:block;font-size:9.5px;line-height:1.4;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.duty-all{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}.duty-all h3{margin:0 0 8px;font-size:13px}.duty-pill{display:inline-block;margin:0 6px 6px 0;padding:6px 10px;border-radius:99px;font-size:12px;font-weight:700;background:#d1fae5;color:#047857}.duty-pill.h16,.duty-pill.h24{background:#e0e7ff;color:#4338ca}
+.ai-help{grid-column:1/-1;border:1.5px dashed #c7d2fe;background:#fafaff;color:var(--pri);border-radius:12px;padding:11px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.legend .ics-btn{margin-left:0;background:linear-gradient(135deg,#6366f1,#8b5cf6);box-shadow:0 8px 18px #6366f13d}
+@media(max-width:650px){.duty-list span{font-size:7.5px}.legend .ics-btn{margin-top:0}}

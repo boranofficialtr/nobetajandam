@@ -107,6 +107,7 @@ function renderCalendar() {
       more.textContent = `+${dayEntries.length - 2} kayıt`;
       cell.appendChild(more);
     }
+    if (!dayEntries.length && date.getMonth() === viewMonth) { const dl = dutyOn(key); if (dl.length) cell.appendChild(dutyListEl(dl, innerWidth < 700 ? 3 : 4)); }
     cell.addEventListener('click', () => {
       selectedDate = key; setTimeout(() => { if (innerWidth < 700) document.querySelector('.details-card').scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
       viewYear = date.getFullYear();
@@ -166,6 +167,7 @@ function renderDayEntries() {
 function render() {
   renderCalendar();
   renderDayEntries();
+  renderDutyList();
 }
 
 function openAddDialog() {
@@ -330,7 +332,7 @@ function showImportReview(records, sourceLabel, warnings = []) {
       const exists=entries.some(item=>item.date===record.date && item.type===record.type && item.source==='roster');
       if(!exists){entries.push({...record,id:window.crypto?.randomUUID?.()||`${Date.now()}-${Math.random()}`,startTime:'08:00',partner:record.partner||'',note:`Liste aktarımı: ${selectedRosterFile?.name||'çizelge'}`,source:'roster',reviewStatus:'approved'});added++;}
     });
-    entries.sort((a,b)=>a.date.localeCompare(b.date)); saveEntries();
+    entries.sort((a,b)=>a.date.localeCompare(b.date)); saveEntries(); if(pendingRoster){rosters[pendingRoster.key]=pendingRoster.people;saveRoster();}
     if(chosen.length){selectedDate=chosen[0].date;const [yy,mm]=selectedDate.split('-').map(Number);viewYear=yy;viewMonth=mm-1;}
     render();renderDutyStatus();
     const done=document.createElement('p');done.className='ocr-success';done.textContent=`${added} kayıt ajandaya aktarıldı. Aynı kayıtlar tekrar eklenmedi.`;ocrResults.appendChild(done);
@@ -487,6 +489,7 @@ function rosterToRecords(people, name, year, month) {
       rec.partner = people.filter(p => p !== me && grp(detectCellType(p.cells[day])?.type) === grp(t.type)).map(p => p.name).join(', ');
     records.push(rec);
   }
+  pendingRoster = { key: `${year}-${String(month).padStart(2, '0')}`, people: people.map(p => { const d = {}; for (let i = 1; i <= dim; i++) { const t = detectCellType(p.cells[i]); if (t && ['work8', 'work16', 'work24'].includes(t.type)) d[i] = ({ work8: 8, work16: 16, work24: 24 })[t.type]; } return { name: p.name, d }; }) };
   return records;
 }
 function parseExcelPeople(buf) {
@@ -567,45 +570,91 @@ function partnerShort(entry) {
 }
 document.getElementById('resetBtn').addEventListener('click', () => {
   if (!confirm('Tüm nöbet kayıtların bu cihazdan silinecek. Bu işlem geri alınamaz. Devam edilsin mi?')) return;
-  entries = []; localStorage.removeItem(STORAGE_KEY);
+  entries = []; localStorage.removeItem(STORAGE_KEY); rosters = {}; localStorage.removeItem(ROSTER_KEY);
   pendingImportedEntries = []; ocrResults.hidden = true;
   render(); renderDutyStatus();
 });
 
-/* ---- v4: çalışma günlerini fotoğraf olarak indir ---- */
+/* ---- v5: tüm çizelge kaydı, takvim görseli, .ics aktarımı ---- */
+var ROSTER_KEY = 'nobet-ajandam-rosters-v1', pendingRoster = null, rosters = {};
+try { rosters = JSON.parse(localStorage.getItem(ROSTER_KEY) || '{}'); } catch (e) {}
+function saveRoster() { try { localStorage.setItem(ROSTER_KEY, JSON.stringify(rosters)); } catch (e) {} }
+function firstName(n) { const f = String(n).trim().split(/\s+/)[0] || ''; return f.charAt(0).toLocaleUpperCase('tr-TR') + f.slice(1).toLocaleLowerCase('tr-TR'); }
+function dutyOn(key) { // o gün nöbette/mesaide olan diğer kişiler (ben hariç)
+  const r = (rosters || {})[key.slice(0, 7)]; if (!r) return [];
+  const me = document.getElementById('employeeName').value, d = String(Number(key.slice(8)));
+  return r.filter(p => p.d[d] && !sameName(p.name, me)).map(p => ({ name: p.name, hours: p.d[d] })).sort((a, b) => b.hours - a.hours || a.name.localeCompare(b.name, 'tr'));
+}
+function dutyListEl(list, max) {
+  const box = document.createElement('span'); box.className = 'duty-list';
+  list.slice(0, max).forEach(p => { const s = document.createElement('span'); s.textContent = `${firstName(p.name)} (${p.hours})`; s.title = p.name; box.appendChild(s); });
+  if (list.length > max) { const s = document.createElement('span'); s.textContent = `+${list.length - max} kişi`; box.appendChild(s); }
+  return box;
+}
+function renderDutyList() {
+  const l = dutyOn(selectedDate); if (!l.length) return;
+  const box = document.createElement('div'); box.className = 'duty-all'; box.innerHTML = '<h3>Bu gün nöbette / mesaide olanlar</h3>';
+  l.forEach(p => { const s = document.createElement('span'); s.className = `duty-pill h${p.hours}`; s.textContent = `${p.name} (${p.hours})`; box.appendChild(s); });
+  dayEntries.appendChild(box);
+}
+function download(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
 function exportDutyImage() {
-  const y = viewYear, m = viewMonth, byDay = new Map();
-  entries.forEach(e => {
-    const [yy, mm, dd] = e.date.split('-').map(Number);
-    if (yy !== y || mm !== m + 1 || !['work8', 'work16', 'work24'].includes(e.type)) return;
-    byDay.set(dd, (byDay.get(dd) || e.type !== 'work8') ? true : false);
-    if (e.type === 'work8' && !byDay.has(dd)) byDay.set(dd, false);
-  });
-  const days = [...byDay.entries()].map(([day, night]) => ({ day, night })).sort((a, b) => a.day - b.day);
-  if (!days.length) { alert('Takvimde gösterilen ay için nöbet veya gündüz kaydı yok.'); return; }
-  const W = 1080, P = 48, G = 16, cols = 4, tw = (W - 2 * P - (cols - 1) * G) / cols, th = 150, head = 170;
-  const rows = Math.ceil(days.length / cols), H = head + P + rows * (th + G) + P - G;
-  const c = document.createElement('canvas'); c.width = W; c.height = H;
-  const x = c.getContext('2d');
+  const y = viewYear, m = viewMonth, off = (new Date(y, m, 1).getDay() + 6) % 7, dim = new Date(y, m + 1, 0).getDate(), rows = Math.ceil((off + dim) / 7);
+  const CW = 210, CH = 215, P = 30, head = 140, wk = 46, W = P * 2 + CW * 7, H = head + wk + rows * CH + P, F = '"Segoe UI",system-ui,-apple-system,sans-serif';
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
   const rr = (px, py, w, h, r) => { x.beginPath(); x.moveTo(px + r, py); x.arcTo(px + w, py, px + w, py + h, r); x.arcTo(px + w, py + h, px, py + h, r); x.arcTo(px, py + h, px, py, r); x.arcTo(px, py, px + w, py, r); x.closePath(); };
   const grad = (x0, y0, x1, y1, a, b) => { const g = x.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, a); g.addColorStop(1, b); return g; };
   x.fillStyle = '#f4f5ff'; x.fillRect(0, 0, W, H);
   x.fillStyle = grad(0, 0, W, head, '#4338ca', '#db2777'); x.fillRect(0, 0, W, head);
-  x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.textAlign = 'left';
-  x.font = '800 60px system-ui,-apple-system,"Segoe UI",sans-serif';
+  x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.textAlign = 'left'; x.font = `800 56px ${F}`;
   x.fillText(new Intl.DateTimeFormat('tr-TR', { month: 'long', year: 'numeric' }).format(new Date(y, m, 1)).toLocaleUpperCase('tr-TR'), P, head / 2);
-  days.forEach((d, i) => {
-    const px = P + (i % cols) * (tw + G), py = head + P + Math.floor(i / cols) * (th + G);
-    x.fillStyle = d.night ? grad(px, py, px + tw, py + th, '#6366f1', '#8b5cf6') : grad(px, py, px + tw, py + th, '#34d399', '#14b8a6');
-    rr(px, py, tw, th, 26); x.fill();
-    x.fillStyle = '#fff'; x.textAlign = 'center';
-    x.font = '800 66px system-ui,-apple-system,"Segoe UI",sans-serif'; x.fillText(String(d.day), px + tw / 2, py + 62);
-    x.font = '800 27px system-ui,-apple-system,"Segoe UI",sans-serif'; x.fillText(d.night ? 'NÖBET' : 'GÜNDÜZ', px + tw / 2, py + 118);
-  });
-  c.toBlob(blob => {
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-    a.download = `nobet-${y}-${String(m + 1).padStart(2, '0')}.png`;
-    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  }, 'image/png');
+  ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'].forEach((n, i) => { x.fillStyle = i > 4 ? '#ec4899' : '#6b7392'; x.textAlign = 'center'; x.font = `800 22px ${F}`; x.fillText(n, P + i * CW + CW / 2, head + wk / 2); });
+  x.textAlign = 'left';
+  for (let d = 1; d <= dim; d++) {
+    const idx = off + d - 1, px = P + (idx % 7) * CW, py = head + wk + Math.floor(idx / 7) * CH, key = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const es = entriesFor(key).filter(e => workInterval(e)), night = es.some(e => e.type !== 'work8'), col = es.length > 0;
+    x.fillStyle = night ? grad(px, py, px + CW, py + CH, '#6366f1', '#8b5cf6') : col ? grad(px, py, px + CW, py + CH, '#34d399', '#14b8a6') : (idx % 7 > 4 ? '#faf5ff' : '#fff');
+    rr(px + 3, py + 3, CW - 6, CH - 6, 18); x.fill(); if (!col) { x.strokeStyle = '#e6e8f5'; x.lineWidth = 2; x.stroke(); }
+    x.fillStyle = col ? '#fff' : '#1e1b4b'; x.font = `800 28px ${F}`; x.fillText(String(d), px + 16, py + 30);
+    if (col) {
+      x.font = `800 21px ${F}`; x.fillStyle = '#fff'; x.fillText(night ? 'NÖBET ' + Math.max(...es.map(e => workInterval(e).duration)) : 'GÜNDÜZ', px + 16, py + 66);
+      const ps = partnerShort(es[0]); if (ps) { x.font = `600 17px ${F}`; x.fillStyle = '#ffffffe6'; x.fillText(ps, px + 16, py + 94); }
+    } else {
+      const l = dutyOn(key); x.font = `600 17px ${F}`; x.fillStyle = '#4b5280';
+      l.slice(0, 5).forEach((p, i) => x.fillText(`${firstName(p.name)} (${p.hours})`, px + 16, py + 66 + i * 24));
+      if (l.length > 5) x.fillText(`+${l.length - 5} kişi`, px + 16, py + 66 + 5 * 24);
+    }
+  }
+  c.toBlob(b => download(b, `nobet-takvim-${y}-${String(m + 1).padStart(2, '0')}.png`), 'image/png');
 }
+function exportICS() {
+  const list = entries.map(e => ({ e, i: workInterval(e) })).filter(o => o.i);
+  if (!list.length) { alert('Takvime aktarılacak nöbet veya gündüz kaydı yok.'); return; }
+  const f = d => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}T${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}00`;
+  const esc = t => String(t).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Nobet Ajandam//TR', 'CALSCALE:GREGORIAN'];
+  list.forEach(({ e, i }) => {
+    L.push('BEGIN:VEVENT', `UID:${e.date}-${e.type}@nobetajandam`, `DTSTAMP:${stamp}`, `DTSTART:${f(i.start)}`, `DTEND:${f(i.end)}`, `SUMMARY:${e.type === 'work8' ? 'Gündüz mesai' : 'Nöbet'} (${i.duration} saat)`);
+    if (e.partner) L.push(`DESCRIPTION:${esc('Nöbet arkadaşı: ' + e.partner)}`);
+    L.push('END:VEVENT');
+  });
+  L.push('END:VCALENDAR');
+  download(new Blob([L.join('\r\n')], { type: 'text/calendar;charset=utf-8' }), 'nobet-takvim.ics');
+}
+const AI_PROMPT = `Ekteki fotoğraf bir hastane servisinin aylık nöbet çizelgesi (yan dönük olabilir). Bunu Excel (.xlsx) tablosuna çevir.
+- İlk satır: sütun başlıkları. İlk sütun "ADI-SOYADI", sonraki sütunlar 1'den 31'e kadar gün numaraları.
+- Her personel için bir satır; hücrelerde yalnızca 8, 16, 24, R, Dİ, Yİ, nokta (.) veya boş bırakılan değer olsun.
+- "ÇALIŞTIĞI SAAT", "ÇALIŞMASI GEREKEN", "ALACAĞI FARK" gibi toplam sütunlarını ekleme.
+- Satırları ve gün sütunlarını karıştırma; emin olmadığın hücreyi boş bırakma, sarıyla işaretle.
+Sonucu indirilebilir Excel dosyası olarak ver.`;
 document.getElementById('exportBtn').addEventListener('click', exportDutyImage);
+document.getElementById('icsBtn').addEventListener('click', exportICS);
+document.getElementById('copyPromptBtn').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(AI_PROMPT); alert('İstem kopyalandı. Fotoğrafla birlikte ChatGPT, Gemini veya Claude\'a yapıştır, çıkan Excel dosyasını buraya yükle.'); }
+  catch (e) { prompt('Bu metni kopyala:', AI_PROMPT); }
+});
+render();

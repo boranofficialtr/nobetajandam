@@ -41,6 +41,7 @@
         <label for="rosterMonth">Ay</label><input id="rosterMonth" type="month" value="2026-12">
         <button class="primary" id="readRosterBtn" type="button" disabled>Listeyi oku</button>
       </div>
+      <button type="button" class="ai-help" id="copyPromptBtn">💡 Fotoğraf okunmazsa: yapay zekâya Excel yaptırmak için istemi kopyala</button>
       <div id="uploadPreview" class="upload-preview" aria-live="polite">Henüz dosya seçilmedi.</div>
       <div id="ocrResults" class="ocr-results" hidden></div>
     </section>
@@ -53,7 +54,7 @@
       <div class="weekdays"><span>Pzt</span><span>Sal</span><span>Çar</span><span>Per</span><span>Cum</span><span class="weekend-label">Cmt</span><span class="weekend-label">Paz</span></div>
       <div class="calendar-grid" id="calendarGrid" aria-live="polite"></div>
       <div class="legend">
-        <span><i class="dot night-dot"></i>Nöbet (16/24 saat)</span><span><i class="dot day-dot"></i>Gündüz (8 saat)</span><span><i class="dot report-dot"></i>Rapor</span><span><i class="dot leave-dot"></i>İzin</span><span><i class="dot request-dot"></i>Nöbet tercihi</span><span><i class="dot weekend-dot"></i>Hafta sonu</span><button type="button" class="export-btn" id="exportBtn">📷 Bu ayın çalışma günlerini indir</button>
+        <span><i class="dot night-dot"></i>Nöbet (16/24 saat)</span><span><i class="dot day-dot"></i>Gündüz (8 saat)</span><span><i class="dot report-dot"></i>Rapor</span><span><i class="dot leave-dot"></i>İzin</span><span><i class="dot request-dot"></i>Nöbet tercihi</span><span><i class="dot weekend-dot"></i>Hafta sonu</span><button type="button" class="export-btn" id="exportBtn">📷 Tabloyu görsel indir</button><button type="button" class="export-btn ics-btn" id="icsBtn">📅 Takvime aktar</button>
       </div>
     </section>
 
