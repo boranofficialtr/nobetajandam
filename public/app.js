@@ -592,9 +592,14 @@ function dutyListEl(list, max) {
   return box;
 }
 function renderDutyList() {
-  const l = dutyOn(selectedDate); if (!l.length) return;
-  const box = document.createElement('div'); box.className = 'duty-all'; box.innerHTML = '<h3>Bu gün nöbette / mesaide olanlar</h3>';
-  l.forEach(p => { const s = document.createElement('span'); s.className = `duty-pill h${p.hours}`; s.textContent = `${p.name} (${p.hours})`; box.appendChild(s); });
+  const l = dutyOn(selectedDate);
+  if (!l.length && !Object.keys(rosters || {}).length) return;
+  const box = document.createElement('div'); box.className = 'duty-all';
+  const h = document.createElement('div'); h.className = 'duty-head'; h.innerHTML = '<h3>Bu gün nöbette / mesaide olanlar</h3>';
+  const eb = document.createElement('button'); eb.type = 'button'; eb.className = 'mini-btn'; eb.textContent = '✏️ Düzenle'; eb.addEventListener('click', openDutyEditor);
+  h.appendChild(eb); box.appendChild(h);
+  if (!l.length) { const p = document.createElement('p'); p.className = 'empty-state'; p.textContent = 'Bu gün için kayıtlı başka nöbetçi yok.'; box.appendChild(p); }
+  l.forEach(p => { const sp = document.createElement('span'); sp.className = `duty-pill h${p.hours}`; sp.textContent = `${p.name} (${p.hours})`; box.appendChild(sp); });
   dayEntries.appendChild(box);
 }
 function download(blob, name) {
@@ -656,5 +661,42 @@ document.getElementById('icsBtn').addEventListener('click', exportICS);
 document.getElementById('copyPromptBtn').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(AI_PROMPT); alert('İstem kopyalandı. Fotoğrafla birlikte ChatGPT, Gemini veya Claude\'a yapıştır, çıkan Excel dosyasını buraya yükle.'); }
   catch (e) { prompt('Bu metni kopyala:', AI_PROMPT); }
+});
+/* ---- v6: günün nöbetçilerini elle düzenleme (isim havuzu) ---- */
+const dutyDialog = document.getElementById('dutyDialog'), dutyRows = document.getElementById('dutyRows');
+let dutyEditKey = '';
+function addDutyRow(name, hours) {
+  const row = document.createElement('div'); row.className = 'duty-row'; row.dataset.name = name;
+  const lab = document.createElement('span'); lab.textContent = name;
+  const sel = document.createElement('select');
+  [['', 'Yok'], ['8', '8 saat'], ['16', '16 saat'], ['24', '24 saat']].forEach(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); });
+  sel.value = hours ? String(hours) : ''; row.append(lab, sel); dutyRows.appendChild(row);
+}
+function openDutyEditor() {
+  dutyEditKey = selectedDate; document.getElementById('dutyDialogTitle').textContent = formatDate(selectedDate);
+  const me = document.getElementById('employeeName').value, d = String(Number(selectedDate.slice(8))), r = rosters[selectedDate.slice(0, 7)] || [], names = new Set();
+  Object.values(rosters).forEach(m => m.forEach(p => { if (!sameName(p.name, me)) names.add(p.name); }));
+  const rows = [...names].map(n => { const p = r.find(q => sameName(q.name, n)); return { n, h: p && p.d[d] }; }).sort((a, b) => (b.h || 0) - (a.h || 0) || a.n.localeCompare(b.n, 'tr'));
+  dutyRows.innerHTML = ''; rows.forEach(o => addDutyRow(o.n, o.h)); document.getElementById('newDutyName').value = '';
+  dutyDialog.showModal();
+}
+document.getElementById('dutyAddBtn').addEventListener('click', () => {
+  const inp = document.getElementById('newDutyName'), n = inp.value.trim(); if (!n) return;
+  const ex = [...dutyRows.children].find(r => sameName(r.dataset.name, n));
+  if (ex) ex.querySelector('select').value = ex.querySelector('select').value || '8'; else addDutyRow(n, 8);
+  inp.value = '';
+});
+['dutyClose', 'dutyCancel'].forEach(id => document.getElementById(id).addEventListener('click', () => dutyDialog.close()));
+document.getElementById('dutySave').addEventListener('click', () => {
+  const key = dutyEditKey, mk = key.slice(0, 7), d = String(Number(key.slice(8))), r = (rosters[mk] = rosters[mk] || []);
+  dutyRows.querySelectorAll('.duty-row').forEach(row => {
+    const name = row.dataset.name, v = row.querySelector('select').value; let p = r.find(q => sameName(q.name, name));
+    if (!p) { if (!v) return; p = { name, d: {} }; r.push(p); }
+    if (v) p.d[d] = Number(v); else delete p.d[d];
+  });
+  saveRoster();
+  const grp = h => h === 8 ? 'k' : 'u'; // kendi nöbet arkadaşımı yeniden hesapla
+  entries.forEach(e => { const iv = workInterval(e); if (iv && e.date === key && e.source === 'roster') e.partner = dutyOn(key).filter(p => grp(p.hours) === grp(iv.duration)).map(p => p.name).join(', '); });
+  saveEntries(); dutyDialog.close(); render(); renderDutyStatus();
 });
 render();

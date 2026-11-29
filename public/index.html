@@ -82,6 +82,13 @@
       <div class="form-actions"><button type="button" class="secondary" id="cancelDialog">Vazgeç</button><button type="submit" class="primary">Kaydet</button></div>
     </form>
   </dialog>
+  <dialog id="dutyDialog"><div class="duty-dialog">
+    <div class="dialog-head"><div><p class="eyebrow">NÖBETÇİLERİ DÜZENLE</p><h2 id="dutyDialogTitle"></h2></div><button type="button" class="icon-btn" id="dutyClose" aria-label="Kapat">×</button></div>
+    <p class="field-help">Her kişi için o günkü süreyi seç. "Yok" seçersen kişi o günden kaldırılır. Kendi nöbetini "Kayıt düzenle" ile değiştir.</p>
+    <div id="dutyRows"></div>
+    <div class="duty-add"><input id="newDutyName" type="text" placeholder="Listede olmayan kişi ekle"><button type="button" class="secondary" id="dutyAddBtn">Ekle</button></div>
+    <div class="form-actions"><button type="button" class="secondary" id="dutyCancel">Vazgeç</button><button type="button" class="primary" id="dutySave">Kaydet</button></div>
+  </div></dialog>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="app.js"></script>
